@@ -33,7 +33,8 @@ class FakeSCIM:
         self.log, self.kind = log, kind
 
     def list(self, filter):
-        return [NS(id=f"id:{filter.split('\"')[1]}")]
+        quoted = filter.split('"')[1]
+        return [NS(id=f"id:{quoted}")]
 
     def patch(self, id, operations, schemas):
         self.log.append((self.kind, id, [(o.op.value, o.path, o.value) for o in operations]))
