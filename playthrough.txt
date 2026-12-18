@@ -1,0 +1,110 @@
+# A scripted run from 27 BC to AD 14, doing the annual grain return each year.
+#   python -m imperium.cli --script playthrough.txt --choices no
+status
+# Row filters: you see only your own tribe
+SELECT tribus, COUNT(*) AS citizens FROM roma.census.cives GROUP BY tribus
+answer census_tribus 8
+# Gallus runs the grain job. Move it to a service principal before he falls.
+runas classis_frumentaria sp_classis
+end
+end
+# Egypt is closed to you. The published view is not.
+SELECT SUM(modii) FROM aegyptus.frumentum.naves WHERE year = -26
+SELECT modii FROM roma.acta.annona_publica WHERE year = -26
+answer annona 20200000
+end
+ask annona how much grain came from egypt?
+answer annona_annua 19400000
+end
+answer annona_annua 20700000
+end
+answer annona_annua 20600000
+end
+answer annona_annua 20300000
+end
+answer annona_annua 20200000
+end
+answer annona_annua 20000000
+end
+status
+# CAN RUN on a Genie space is not SELECT on its tables
+ask sibylla how often should the secular games be held?
+join quindecimviri
+answer annona_annua 21000000
+end
+ask sibylla how often should the secular games be held?
+answer sibyl 110
+answer annona_annua 19300000
+end
+answer annona_annua 19900000
+end
+DESCRIBE HISTORY provinciae.gallia.tributum
+answer licinus sp_licinus
+answer annona_annua 19500000
+end
+answer annona_annua 20000000
+end
+answer annona_annua 19400000
+end
+# First the wrong way: embedded credentials
+share dashboard acta_diurna cives_romani CAN_VIEW
+publish acta_diurna embed
+answer annona_annua 20500000
+end
+publish acta_diurna viewer
+answer annona_annua 20300000
+end
+answer annona_annua 19100000
+end
+answer annona_annua 20200000
+end
+SELECT citizens FROM roma.acta.lustra WHERE year = -8
+answer lustrum 4233000
+answer annona_annua 19300000
+end
+answer annona_annua 19900000
+end
+answer annona_annua 19600000
+end
+answer annona_annua 20000000
+end
+answer annona_annua 19700000
+end
+answer annona_annua 20600000
+end
+answer annona_annua 19400000
+end
+answer annona_annua 20600000
+end
+answer annona_annua 20000000
+end
+answer annona_annua 19200000
+end
+answer annona_annua 19800000
+end
+answer annona_annua 19900000
+end
+answer annona_annua 19600000
+end
+answer annona_annua 19500000
+end
+answer annona_annua 19700000
+end
+answer annona_annua 18400000
+end
+# Give me back my legions
+UNDROP TABLE castra.germania.legiones_varianae
+SELECT legio, strength FROM castra.germania.legiones_varianae
+answer annona_annua 19600000
+end
+answer annona_annua 20000000
+end
+answer annona_annua 19800000
+end
+answer annona_annua 20300000
+end
+answer annona_annua 20400000
+end
+answer annona_annua 20500000
+end
+status

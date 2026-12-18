@@ -1,0 +1,617 @@
+# Imperium — the Augustan world, 27 BC to AD 14.
+# Years are signed integers: -27 is 27 BC, 14 is AD 14. There is no year 0.
+# Every name below is a *world* name. Bindings (see bindings/) map them to real
+# Databricks users, groups, service principals and catalog prefixes.
+
+name: Imperium
+metastore: imperium
+start_year: -27
+end_year: 14
+princeps: augustus          # the account/metastore admin at the start
+gamemaster: fatum           # hidden principal used to compute mission answers
+
+player:
+  name: player
+  rank: eques
+  favour: 50
+  wealth: 420000            # sesterces; the equestrian census was 400,000
+  income: 40000             # per year from estates
+
+ranks:                      # ladder, lowest first; promotion swaps group membership
+  - {name: plebs,   group: plebs_romana,    census: 0}
+  - {name: eques,   group: ordo_equester,   census: 400000,  promote_at: 45}
+  - {name: senator, group: ordo_senatorius, census: 1000000, promote_at: 70, replaces: true}
+  - {name: consul,  group: consules,        census: 1000000, promote_at: 88, min_years_in_previous_rank: 6}
+
+favour:
+  demote_below: 30
+  relegate_below: 15        # relegatio  -> deactivate: grants and ownership kept
+  deport_below: 5           # deportatio -> delete: grants gone, property confiscated
+  recall_at: 35
+  max_denial_penalty_per_year: 9
+  yearly_drift: -2          # Augustus' attention is finite
+  deltas:
+    denied: -3              # every PERMISSION_DENIED lands in the audit log
+    petition_granted: -1
+    petition_refused: -4
+    arcana_petition: -10    # asking for the arcana imperii
+    leak: -20               # a dashboard that shows people what they may not see
+    exile_letter: 3
+
+petitions:
+  default_min_favour: 45
+  arcana: [palatium]        # catalogs nobody petitions for
+  catalogs: {aegyptus: 80, castra: 70, provinciae: 55}
+  groups: {quindecimviri: 75, censores: 101}   # 101 = never by petition
+
+principals:
+  - {name: augustus,         kind: user, display: "Imperator Caesar Augustus"}
+  - {name: agrippa,          kind: user, display: "Marcus Vipsanius Agrippa"}
+  - {name: maecenas,         kind: user, display: "Gaius Maecenas"}
+  - {name: cornelius_gallus, kind: user, display: "Gaius Cornelius Gallus, prefect of Egypt"}
+  - {name: murena,           kind: user, display: "Aulus Terentius Varro Murena"}
+  - {name: piso,             kind: user, display: "Gnaeus Calpurnius Piso, consul 23 BC"}
+  - {name: tiberius,         kind: user, display: "Tiberius Claudius Nero"}
+  - {name: julia,            kind: user, display: "Julia, daughter of Augustus"}
+  - {name: ovid,             kind: user, display: "Publius Ovidius Naso"}
+  - {name: varus,            kind: user, display: "Publius Quinctilius Varus"}
+  - {name: player,           kind: user, display: "You, an equestrian official of the grain supply"}
+  - {name: sp_fiscus,  kind: service_principal, display: "The a rationibus office (imperial freedmen)"}
+  - {name: sp_classis, kind: service_principal, display: "The Alexandrian grain fleet"}
+  - {name: sp_licinus, kind: service_principal, display: "Julius Licinus, procurator of Gaul"}
+  - {name: fatum,      kind: service_principal, display: "Fate (game master)"}
+
+groups:
+  cives_romani:        [plebs_romana, ordo_equester, ordo_senatorius]
+  plebs_romana:        []
+  ordo_equester:       [player, cornelius_gallus, maecenas, ovid]
+  ordo_senatorius:     [augustus, agrippa, murena, piso, tiberius, varus, consules]
+  consules:            []
+  censores:            [augustus, agrippa, fatum]
+  quindecimviri:       [augustus, agrippa, fatum]
+  praefectura_aegypti: [cornelius_gallus]
+  domus_augusta:       [augustus, julia, tiberius]
+  familia_caesaris:    [sp_fiscus, sp_classis, sp_licinus]
+
+admins: [augustus, fatum]
+
+service_principal_users:       # who holds the Service Principal User role
+  sp_classis: [ordo_equester]
+
+catalogs:
+  roma:
+    owner: ordo_senatorius
+    comment: "The City. The Senate's own records."
+    schemas:
+      census:
+        owner: augustus
+        tables:
+          cives:
+            columns: [{name: civis}, {name: tribus}, {name: census_value, type: BIGINT}, {name: ordo}]
+            row_filter:
+              columns: [tribus]
+              expr: >-
+                is_account_group_member('censores')
+                OR tribus = (SELECT t.tribus FROM roma.census.tribules t WHERE t.principal = current_user())
+            masks:
+              census_value:
+                using: [civis]
+                expr: >-
+                  CASE WHEN is_account_group_member('censores') OR civis = current_user()
+                  THEN census_value ELSE NULL END
+            rows:
+              - ["@player", palatina, 420000, eques]
+              - [L. Calidius, palatina, 60000, plebs]
+              - [M. Fulvius, palatina, 15000, plebs]
+              - [Q. Aelius, palatina, 2200000, senator]
+              - [C. Sentius, palatina, 450000, eques]
+              - [P. Nonius, palatina, 9000, plebs]
+              - [T. Vinius, palatina, 30000, plebs]
+              - [Sex. Appuleius, palatina, 1400000, senator]
+              - ["@murena", collina, 3100000, senator]
+              - [A. Plautius, collina, 12000, plebs]
+              - [C. Asinius, collina, 520000, eques]
+              - [L. Arruntius, collina, 25000, plebs]
+              - [M. Lollius, collina, 1900000, senator]
+              - [Cn. Domitius, esquilina, 6000, plebs]
+              - [D. Laelius, esquilina, 410000, eques]
+              - [L. Tarius, esquilina, 47000, plebs]
+              - [C. Furnius, suburana, 1250000, senator]
+              - [M. Titius, suburana, 18000, plebs]
+              - [Q. Haterius, suburana, 8000, plebs]
+              - [P. Silius, suburana, 640000, eques]
+          tribules:
+            comment: "Which tribe each game principal is enrolled in (drives the row filter)."
+            columns: [{name: principal}, {name: tribus}]
+            rows:
+              - ["@player", palatina]
+              - ["@murena", collina]
+              - ["@piso", suburana]
+              - ["@tiberius", palatina]
+      acta:
+        owner: augustus
+        tables:
+          lustra:
+            comment: "Census totals as Augustus published them (Res Gestae 8)."
+            columns: [{name: year, type: INT}, {name: citizens, type: BIGINT}, {name: conducted_by}]
+            rows:
+              - [-28, 4063000, "Augustus and Agrippa, with consular power"]
+              - [-8, 4233000, "Augustus alone, with consular power"]
+              - [14, 4937000, "Augustus and Tiberius"]
+        views:
+          annona_publica:
+            comment: "Grain from Egypt, totals only. Augustus owns it, so it reads what he reads."
+            definition: >-
+              SELECT year, SUM(modii) AS modii, COUNT(*) AS convoys
+              FROM aegyptus.frumentum.naves GROUP BY year
+      annona:
+        owner: player
+        tables:
+          horrea:
+            comment: "Granary ledger. You own it: you may grant on it."
+            columns: [{name: horreum}, {name: year, type: INT}, {name: modii, type: BIGINT}]
+            rows:
+              - [Horrea Galbana, -28, 3800000]
+              - [Ostia, -28, 15200000]
+      aerarium:
+        owner: ordo_senatorius
+        tables:
+          rationes:
+            comment: "The senatorial treasury, Saturn's temple."
+            columns: [{name: year, type: INT}, {name: income, type: BIGINT}, {name: expense, type: BIGINT}, {name: note}]
+            rows:
+              - [-28, 31000000, 33500000, "deficit covered from Augustus' own funds"]
+              - [-27, 32500000, 31800000, ""]
+              - [-26, 33000000, 34100000, "roads"]
+
+  aegyptus:
+    owner: augustus
+    comment: "Egypt: the princeps' own province. Senators may not enter without leave."
+    schemas:
+      frumentum:
+        tables:
+          naves:
+            columns: [{name: year, type: INT}, {name: convoy}, {name: modii, type: BIGINT}, {name: port}]
+            rows: generated:grain     # ~20 million modii a year, filled in by world.py
+
+  provinciae:
+    owner: augustus
+    schemas:
+      gallia:
+        tables:
+          tributum:
+            columns: [{name: year, type: INT}, {name: month, type: INT}, {name: amount, type: BIGINT}]
+            rows:
+              - [-16, 1, 900000]
+              - [-16, 2, 880000]
+              - [-16, 3, 910000]
+              - [-16, 12, 905000]
+      africa:
+        owner: ordo_senatorius
+        tables:
+          tributum:
+            columns: [{name: year, type: INT}, {name: amount, type: BIGINT}]
+            rows: [[-27, 12000000], [-26, 12400000]]
+
+  castra:
+    owner: agrippa
+    comment: "The army."
+    schemas:
+      germania:
+        tables:
+          legiones_varianae:
+            owner: varus
+            columns: [{name: legio}, {name: strength, type: INT}, {name: legate}]
+            rows:
+              - [XVII, 5000, P. Quinctilius Varus]
+              - [XVIII, 5000, P. Quinctilius Varus]
+              - [XIX, 5000, P. Quinctilius Varus]
+
+  palatium:
+    owner: augustus
+    comment: "The house on the Palatine. The arcana imperii."
+    schemas:
+      fiscus:
+        tables:
+          rationes:
+            columns: [{name: year, type: INT}, {name: province}, {name: revenue, type: BIGINT}]
+            rows: [[-27, Aegyptus, 40000000], [-27, Gallia, 40000000]]
+      sacra:
+        owner: quindecimviri
+        tables:
+          libri_sibyllini:
+            comment: "Game text, not the lost originals."
+            columns: [{name: book, type: INT}, {name: topic}, {name: guidance}, {name: years, type: INT}]
+            rows:
+              - [1, ludi saeculares, "Hold the Secular Games when the saeculum turns", 110]
+              - [2, prodigium, "Expiate the prodigy with sacrifice", null]
+              - [3, pestilentia, "Bring the Great Mother's rites into the city", null]
+          libri_fatidici:
+            comment: "Unvetted prophetic books in circulation. Augustus will burn these."
+            columns: [{name: author}, {name: prophecy}]
+            rows:
+              - [anonymous, "A new king shall rise in the east"]
+              - [anonymous, "Rome shall fall in the consulship of two brothers"]
+
+  system:
+    owner: augustus
+    schemas:
+      access:
+        tables:
+          audit: {system: true}   # backed by the engine's own audit log in the mock
+
+grants:
+  # principal, privilege, type, object
+  - [cives_romani, USE CATALOG, CATALOG, roma]
+  - [cives_romani, USE SCHEMA, SCHEMA, roma.acta]
+  - [cives_romani, SELECT, SCHEMA, roma.acta]
+  - [cives_romani, USE SCHEMA, SCHEMA, roma.census]
+  - [cives_romani, SELECT, TABLE, roma.census.cives]
+  - [cives_romani, USE SCHEMA, SCHEMA, roma.annona]
+  - [ordo_senatorius, USE SCHEMA, SCHEMA, roma.aerarium]
+  - [ordo_senatorius, SELECT, SCHEMA, roma.aerarium]
+  - [praefectura_aegypti, USE CATALOG, CATALOG, aegyptus]
+  - [praefectura_aegypti, USE SCHEMA, SCHEMA, aegyptus.frumentum]
+  - [praefectura_aegypti, SELECT, SCHEMA, aegyptus.frumentum]
+  - [cornelius_gallus, MODIFY, TABLE, roma.annona.horrea]
+  - [sp_classis, USE CATALOG, CATALOG, aegyptus]
+  - [sp_classis, USE SCHEMA, SCHEMA, aegyptus.frumentum]
+  - [sp_classis, SELECT, SCHEMA, aegyptus.frumentum]
+  - [sp_classis, USE CATALOG, CATALOG, roma]
+  - [sp_classis, USE SCHEMA, SCHEMA, roma.annona]
+  - [sp_classis, MODIFY, TABLE, roma.annona.horrea]
+  - [ordo_senatorius, USE CATALOG, CATALOG, provinciae]
+  - [ordo_senatorius, USE SCHEMA, SCHEMA, provinciae.gallia]
+  - [ordo_senatorius, SELECT, SCHEMA, provinciae.gallia]
+  - [ordo_senatorius, USE SCHEMA, SCHEMA, provinciae.africa]
+  - [ordo_senatorius, SELECT, SCHEMA, provinciae.africa]
+  - [sp_licinus, USE CATALOG, CATALOG, provinciae]
+  - [sp_licinus, USE SCHEMA, SCHEMA, provinciae.gallia]
+  - [sp_licinus, MODIFY, SCHEMA, provinciae.gallia]     # far too broad, as Gaul discovered
+  - [ordo_senatorius, USE CATALOG, CATALOG, castra]
+  - [ordo_senatorius, USE SCHEMA, SCHEMA, castra.germania]
+  - [consules, SELECT, SCHEMA, castra.germania]
+  - [consules, MANAGE, SCHEMA, castra.germania]
+  - [quindecimviri, USE CATALOG, CATALOG, palatium]
+  - [quindecimviri, USE SCHEMA, SCHEMA, palatium.sacra]
+  - [censores, USE CATALOG, CATALOG, system]
+  - [censores, USE SCHEMA, SCHEMA, system.access]
+  - [censores, SELECT, TABLE, system.access.audit]
+  - [consules, USE CATALOG, CATALOG, system]
+  - [consules, USE SCHEMA, SCHEMA, system.access]
+  - [consules, SELECT, TABLE, system.access.audit]
+  - [fatum, ALL PRIVILEGES, CATALOG, roma]
+  - [fatum, ALL PRIVILEGES, CATALOG, aegyptus]
+  - [fatum, ALL PRIVILEGES, CATALOG, provinciae]
+  - [fatum, ALL PRIVILEGES, CATALOG, castra]
+  - [fatum, ALL PRIVILEGES, CATALOG, palatium]
+  - [fatum, USE CATALOG, CATALOG, system]
+  - [fatum, ALL PRIVILEGES, SCHEMA, system.access]
+
+genie:
+  sibylla:
+    title: The Sibylline Books
+    owner: quindecimviri
+    tables: [palatium.sacra.libri_sibyllini, palatium.sacra.libri_fatidici]
+    instructions: "Answer only from the books. Quote the book number."
+    acl: {ordo_senatorius: CAN_RUN, quindecimviri: CAN_MANAGE}
+    samples:
+      - question: "How often should the Secular Games be held?"
+        keywords: [secular]
+        sql: "SELECT book, guidance, years FROM palatium.sacra.libri_sibyllini WHERE topic = 'ludi saeculares'"
+        answer: "The books give the interval in years."
+      - question: "What do the prophecies say?"
+        keywords: [prophec]
+        sql: "SELECT author, prophecy FROM palatium.sacra.libri_fatidici"
+  annona:
+    title: The grain office
+    owner: augustus
+    tables: [roma.acta.annona_publica, roma.annona.horrea]
+    acl: {cives_romani: CAN_RUN}
+    samples:
+      - question: "How much grain came from Egypt each year?"
+        keywords: [egypt]
+        sql: "SELECT year, modii, convoys FROM roma.acta.annona_publica ORDER BY year"
+      - question: "What is in the granaries?"
+        keywords: [granar]
+        sql: "SELECT horreum, year, modii FROM roma.annona.horrea ORDER BY year"
+
+dashboards:
+  acta_diurna:
+    title: Acta Diurna (the daily gazette)
+    owner: player
+    datasets:
+      grain: "SELECT year, modii FROM roma.acta.annona_publica ORDER BY year"
+      treasury: "SELECT year, income, expense FROM roma.aerarium.rationes ORDER BY year"
+    acl: {}
+
+jobs:
+  classis_frumentaria:
+    owner: augustus
+    run_as: cornelius_gallus
+    sql: >-
+      INSERT INTO roma.annona.horrea
+      SELECT 'Ostia', year, SUM(modii) FROM aegyptus.frumentum.naves
+      GROUP BY year ORDER BY year DESC LIMIT 1
+    acl: {player: CAN_MANAGE}
+
+missions:
+  - id: census_tribus
+    from: -27
+    rank: eques
+    title: Count your tribe
+    prompt: >-
+      The census of 28 BC is closed. How many citizens are registered in your own tribe?
+    hint: "Query roma.census.cives. The censors' row filter decides what you can see."
+    lesson: Row filters run as the reader. Two people, one query, different answers.
+    answer_sql: "SELECT COUNT(*) FROM roma.census.cives WHERE tribus = 'palatina'"
+    reward: {favour: 8, wealth: 60000}
+
+  - id: classis
+    from: -27
+    until: -27
+    rank: eques
+    title: Keep the grain fleet sailing
+    prompt: >-
+      The job that moves Egypt's grain into your granaries runs as Cornelius Gallus himself.
+      Make sure it does not depend on any one man's favour before next year.
+    hint: "runas classis_frumentaria sp_classis"
+    lesson: Production jobs run as service principals, not people.
+    check: {type: job_run_as_kind, job: classis_frumentaria, kind: service_principal}
+    reward: {favour: 10, wealth: 50000}
+
+  - id: annona
+    from: -25
+    rank: eques
+    title: Report the Egyptian grain
+    prompt: How many modii of Egyptian grain reached Rome in 26 BC?
+    hint: >-
+      aegyptus is closed to you. Is there a published record whose owner can read it?
+    lesson: A view runs with its owner's rights on the tables beneath it.
+    answer_sql: "SELECT SUM(modii) FROM aegyptus.frumentum.naves WHERE year = -26"
+    reward: {favour: 12, wealth: 150000}
+
+  - id: annona_annua
+    from: -24
+    rank: eques
+    repeat: yearly
+    title: The annual grain return
+    prompt: How many modii of Egyptian grain reached Rome in {prev}?
+    hint: roma.acta.annona_publica, or ask the 'annona' Genie space.
+    lesson: Routine, done well, is how favour is kept.
+    answer_sql: "SELECT SUM(modii) FROM aegyptus.frumentum.naves WHERE year = {prev}"
+    reward: {favour: 3, wealth: 25000}
+
+  - id: lustrum
+    from: -8
+    rank: eques
+    title: The second lustrum
+    prompt: How many citizens did Augustus count in the census of 8 BC?
+    hint: The acta schema is open to every citizen.
+    lesson: Grant at the schema level and every future table inherits it.
+    answer_sql: "SELECT citizens FROM roma.acta.lustra WHERE year = -8"
+    reward: {favour: 6, wealth: 80000}
+
+  - id: sibyl
+    from: -18
+    rank: senator
+    title: Consult the Sibyl
+    prompt: >-
+      The Secular Games are near. Ask the Sibylline Books (Genie space 'sibylla'):
+      how many years make a saeculum?
+    hint: >-
+      CAN RUN on a Genie space is not SELECT on its tables. Who is allowed to read the books?
+    lesson: Genie answers with the asker's own data permissions.
+    answer_sql: "SELECT years FROM palatium.sacra.libri_sibyllini WHERE topic = 'ludi saeculares'"
+    reward: {favour: 10, wealth: 100000}
+
+  - id: licinus
+    from: -15
+    rank: senator
+    title: The fourteen months of Gaul
+    prompt: >-
+      Gaul has paid tribute for a thirteenth and fourteenth month. Which principal wrote
+      those rows into provinciae.gallia.tributum?
+    hint: Every write to a Delta table leaves a version. DESCRIBE HISTORY.
+    lesson: Service principals need narrow grants, and their writes are traceable.
+    answer_principal: sp_licinus
+    reward: {favour: 15, wealth: 200000}
+
+  - id: acta_diurna
+    from: -12
+    rank: senator
+    title: Publish the Acta Diurna
+    prompt: >-
+      Publish the dashboard 'acta_diurna' and share it with every citizen. Citizens must
+      not see the treasury.
+    hint: "Embedded credentials show every viewer what the publisher can see."
+    lesson: Publish with viewer credentials when the audience is wider than you.
+    check: {type: dashboard_safe, dashboard: acta_diurna, audience: cives_romani}
+    reward: {favour: 12, wealth: 120000}
+
+  - id: varus
+    from: 9
+    until: 9
+    rank: consul
+    title: "Give me back my legions"
+    prompt: >-
+      castra.germania.legiones_varianae was dropped this year. Restore it before the
+      retention window closes.
+    hint: "UNDROP TABLE castra.germania.legiones_varianae"
+    lesson: Managed tables can be undropped, but only inside the retention window.
+    check: {type: table_exists, table: castra.germania.legiones_varianae}
+    epilogue: >-
+      The table comes back. The legions do not: XVII, XVIII and XIX were never raised again.
+    reward: {favour: 10, wealth: 0}
+
+events:
+  - year: -27
+    title: The First Settlement
+    text: >-
+      On the Ides of January Octavian lays down his powers and the Senate hands most of them
+      back. Three days later he is Augustus. The provinces are divided: the Senate governs the
+      peaceful ones, Augustus the ones with armies, and Egypt belongs to him alone.
+    lesson: >-
+      The metastore has one admin. Catalogs have owners. Egypt is closed to senators with no
+      DENY rule at all: Augustus simply never granted it.
+
+  - year: -26
+    title: The fall of Cornelius Gallus
+    text: >-
+      Gallus, first prefect of Egypt, has carved his deeds on the pyramids. Augustus renounces
+      his friendship. The Senate votes for his condemnation and Gallus takes his own life.
+    lesson: >-
+      A deactivated user cannot authenticate, and neither can anything that runs as them.
+    ops:
+      - {op: deactivate, principal: cornelius_gallus}
+      - {op: delete, principal: cornelius_gallus}
+      - {op: confiscate, principal: cornelius_gallus}
+      - op: run_job
+        job: classis_frumentaria
+        success: {favour: 8, text: "The fleet sails. Ostia's granaries fill."}
+        failure: {favour: -10, text: "The job ran as Gallus. No grain reaches Ostia, and the granaries are yours."}
+
+  - year: -24
+    title: A request from Murena
+    text: >-
+      Varro Murena, a senator with powerful friends, asks you for SELECT on your granary ledger,
+      roma.annona.horrea.
+    ops:
+      - op: choice
+        prompt: "Grant Murena SELECT on roma.annona.horrea?"
+        if_yes:
+          - {op: sql, actor: player, statement: "GRANT SELECT ON TABLE roma.annona.horrea TO `murena`"}
+          - {op: message, text: "Murena thanks you. The grant is in the audit log."}
+        if_no:
+          - {op: message, text: "You decline politely."}
+
+  - year: -23
+    title: Augustus falls ill
+    text: >-
+      Augustus believes he is dying. He gives his signet ring to Agrippa and hands the consul
+      Piso the accounts of the forces and the revenues. Then Antonius Musa's cold baths cure him.
+    lesson: >-
+      Break-glass access: a second admin, and a time-limited grant to read what the empire
+      cannot run without.
+    ops:
+      - {op: set_admin, principal: agrippa, admin: true}
+      - {op: grant, principal: piso, privilege: USE CATALOG, type: CATALOG, object: palatium}
+      - {op: grant, principal: piso, privilege: USE SCHEMA, type: SCHEMA, object: palatium.fiscus}
+      - {op: grant, principal: piso, privilege: SELECT, type: TABLE, object: palatium.fiscus.rationes}
+
+  - year: -22
+    title: The conspiracy of Caepio and Murena
+    text: >-
+      Fannius Caepio and Murena are accused of plotting against Augustus. They flee, are
+      condemned in their absence and are killed. Piso's emergency access is quietly withdrawn.
+    lesson: >-
+      Revoke break-glass grants once the emergency is over, and know who you have granted to.
+    ops:
+      - op: if_grant
+        principal: murena
+        privilege: SELECT
+        object: roma.annona.horrea
+        then:
+          - {op: favour, delta: -25, text: "The audit log shows your grant to Murena."}
+          - {op: flag, name: maiestas}
+          - {op: sql, actor: player, statement: "REVOKE SELECT ON TABLE roma.annona.horrea FROM `murena`"}
+      - {op: deactivate, principal: murena}
+      - {op: delete, principal: murena}
+      - {op: confiscate, principal: murena}
+      - {op: revoke, principal: piso, privilege: SELECT, type: TABLE, object: palatium.fiscus.rationes}
+
+  - year: -17
+    title: The Secular Games
+    text: >-
+      On the authority of the Sibylline Books, Rome holds the Secular Games. Horace writes the
+      hymn.
+    lesson: Genie spaces are curated; the quindecimviri decide what the oracle can read.
+
+  - year: -15
+    title: Licinus in Gaul
+    text: >-
+      Julius Licinus, once a slave and now procurator of Gaul, has noticed that tribute is paid
+      monthly and that December is the tenth month.
+    ops:
+      - op: sql
+        actor: sp_licinus
+        statement: "INSERT INTO provinciae.gallia.tributum VALUES (-16, 13, 910000), (-16, 14, 925000)"
+
+  - year: -12
+    title: Agrippa dies; Augustus becomes pontifex maximus
+    text: >-
+      Agrippa dies in Campania. Augustus, now chief priest, burns more than two thousand
+      prophetic books and keeps only the Sibylline Books, in gilded cases beneath the statue
+      of Palatine Apollo.
+    lesson: >-
+      When a person owns things and then leaves, someone has to take ownership. Group ownership
+      avoids the scramble. Curate what a Genie space can read.
+    ops:
+      - {op: delete, principal: agrippa}
+      - {op: confiscate, principal: agrippa}
+      - {op: sql, actor: augustus, statement: "DROP TABLE palatium.sacra.libri_fatidici"}
+
+  - year: -6
+    title: Tiberius retires to Rhodes
+    text: Tiberius withdraws from public life and sails for Rhodes.
+    lesson: Deactivation keeps every grant in place.
+    ops:
+      - {op: deactivate, principal: tiberius, actor: tiberius}
+
+  - year: -2
+    title: Pater Patriae, and Julia's exile
+    text: >-
+      The Senate hails Augustus as Father of his Country. In the same year he banishes his
+      daughter Julia to Pandateria.
+    ops:
+      - {op: remove_member, group: domus_augusta, principal: julia}
+      - {op: deactivate, principal: julia}
+
+  - year: 2
+    title: Tiberius returns
+    text: Tiberius comes back to Rome as a private citizen.
+    lesson: Reactivated, his grants are exactly as he left them.
+    ops:
+      - {op: activate, principal: tiberius}
+
+  - year: 4
+    title: Augustus adopts Tiberius
+    text: Tiberius is adopted and becomes Augustus' heir.
+    lesson: Move ownership from a person to a group before the person is gone.
+    ops:
+      - {op: transfer, type: CATALOG, object: palatium, owner: domus_augusta}
+
+  - year: 8
+    title: Ovid is relegated to Tomis
+    text: >-
+      For "a poem and a mistake", Ovid is sent to the Black Sea. Relegatio, not deportatio: he
+      keeps his citizenship and his property.
+    lesson: Relegatio is deactivation. Nothing is taken; nothing works.
+    ops:
+      - {op: deactivate, principal: ovid}
+
+  - year: 9
+    title: The Teutoburg Forest
+    text: >-
+      Three legions under Varus are destroyed in Germany. Varus falls on his sword. For months
+      afterwards Augustus beats his head against a door: "Quinctilius Varus, give me back my
+      legions!"
+    ops:
+      - {op: delete, principal: varus}
+      - {op: sql, actor: augustus, statement: "DROP TABLE castra.germania.legiones_varianae"}
+
+  - year: 13
+    title: Tiberius made Augustus' equal
+    text: A law gives Tiberius power in the provinces equal to Augustus' own.
+    lesson: Never leave a metastore with a single admin.
+    ops:
+      - {op: set_admin, principal: tiberius, admin: true}
+
+  - year: 14
+    title: Augustus dies at Nola
+    text: >-
+      "Have I played my part in the comedy of life well? Then applaud." Augustus dies on
+      19 August.
+    ops:
+      - {op: delete, principal: augustus}
+      - {op: succession}

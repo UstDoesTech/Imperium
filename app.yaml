@@ -1,0 +1,12 @@
+# Databricks Apps runtime config. Deploy from the repo root (see README, "Databricks App").
+command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+env:
+  - name: IMPERIUM_BACKEND
+    value: "mock"                 # "databricks" to play in a provisioned world
+  # For databricks mode, also set:
+  # - name: IMPERIUM_BINDINGS
+  #   value: "bindings/mine.yaml"
+  # - name: IMPERIUM_PLAYER_EMAIL
+  #   value: "you@example.com"
+  # - name: DATABRICKS_WAREHOUSE_ID
+  #   valueFrom: sql-warehouse
