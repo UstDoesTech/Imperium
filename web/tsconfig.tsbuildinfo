@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/City.tsx","./src/Inspector.tsx","./src/Plan.tsx","./src/api.ts","./src/main.tsx","./src/palette.ts","./src/pyodide.ts","./src/panels/index.tsx"],"version":"5.9.3"}

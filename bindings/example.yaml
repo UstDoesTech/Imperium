@@ -1,0 +1,26 @@
+# Bindings: map the world onto one real workspace. Copy to bindings/<yours>.yaml.
+# Everything the game creates is prefixed, so it can sit beside real work and be torn down.
+
+account_profile: imperium-account     # account admin profile: groups, users, service principals
+workspace_id: "1234567890123456"      # for workspace assignment of groups and personas
+warehouse_id: abcdef1234567890        # serverless SQL warehouse for every statement
+catalog_prefix: imperium_             # roma -> imperium_roma
+group_prefix: imperium_               # ordo_senatorius -> imperium_ordo_senatorius
+unprefixed_catalogs: [system]         # real system tables; never created or dropped
+# managed_location: abfss://imperium@myaccount.dfs.core.windows.net   # if your metastore needs one
+allow_delete: false                   # true lets deportatio and death delete *managed* service
+                                      # principals; humans are never deleted either way
+
+personas:
+  # The game master runs the provisioner and computes mission answers. It must be able
+  # to create catalogs and grant on them (a metastore admin, or CREATE CATALOG + MANAGE).
+  fatum: {kind: service_principal, application_id: 00000000-0000-0000-0000-000000000000, profile: imperium-fatum}
+  # The player is usually a real person.
+  player: {kind: user, user_name: you@example.com, profile: DEFAULT}
+  # Everyone else can be created for you with --create-service-principals.
+  # augustus: {kind: service_principal, application_id: ..., profile: imperium_augustus, managed: true}
+
+# Filled in by the provisioner:
+genie_spaces: {}
+dashboards: {}
+jobs: {}

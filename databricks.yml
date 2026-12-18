@@ -1,0 +1,36 @@
+# Declarative Automation Bundle for the Imperium app.
+#   databricks bundle deploy -t dev && databricks bundle run imperium -t dev
+bundle:
+  name: imperium
+
+variables:
+  warehouse_id:
+    description: SQL warehouse for databricks mode (unused in mock mode)
+    default: ""
+
+resources:
+  apps:
+    imperium:
+      name: imperium
+      description: "Imperium: Unity Catalog in Augustan Rome"
+      source_code_path: .
+      # The player's own identity, for databricks mode: SQL and Genie. Dashboard and job
+      # changes have no user scope, so the app's service principal makes them after the
+      # engine has checked the player's permission (see backends/databricks.py).
+      user_api_scopes: [sql, genie]
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+
+sync:
+  exclude:
+    - web/node_modules
+    - tests
+    - "**/__pycache__"
+
+targets:
+  dev:
+    default: true
+    mode: development

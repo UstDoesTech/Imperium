@@ -1,0 +1,21 @@
+[project]
+name = "imperium"
+version = "0.1.0"
+description = "A game of favour in Augustan Rome that teaches Databricks identity and Unity Catalog access"
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6"]
+
+[project.optional-dependencies]
+databricks = ["databricks-sdk>=0.40"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+imperium = "imperium.cli:main"
+imperium-provision = "imperium.provision:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["imperium*"]
